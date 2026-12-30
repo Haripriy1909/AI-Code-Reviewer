@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Editor from "@monaco-editor/react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -14,6 +14,16 @@ const App = () => {
   const [language, setLanguage] = useState("python");
   const [loading, setLoading] = useState(false);
   const [code, setCode] = useState("# Write your code here...\n");
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 1024);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   async function getReview() {
     if (!code.trim()) return;
@@ -39,11 +49,9 @@ const App = () => {
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
             <span className="text-white font-bold text-sm">AI</span>
           </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-              Code<span className="text-emerald-400">Review</span>
-            </h1>
-          </div>
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+            Code<span className="text-emerald-400">Review</span>
+          </h1>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
@@ -89,22 +97,34 @@ const App = () => {
           </div>
 
           <div className="flex-1 min-h-[300px]">
-            <Editor
-              key={language}
-              height="100%"
-              theme="vs-dark"
-              language={language}
-              value={code}
-              onChange={(value) => setCode(value ?? "")}
-              options={{
-                fontSize: 14,
-                minimap: { enabled: false },
-                wordWrap: "on",
-                scrollBeyondLastLine: false,
-                padding: { top: 14, bottom: 14 },
-                automaticLayout: true,
-              }}
-            />
+            {isMobile ? (
+              <textarea
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                spellCheck={false}
+                autoCapitalize="none"
+                autoCorrect="off"
+                placeholder="Write or paste your code here..."
+                className="w-full h-full min-h-[300px] p-4 bg-[#0d1117] text-emerald-100 font-mono text-sm leading-relaxed focus:outline-none resize-none"
+              />
+            ) : (
+              <Editor
+                key={language}
+                height="100%"
+                theme="vs-dark"
+                language={language}
+                value={code}
+                onChange={(value) => setCode(value ?? "")}
+                options={{
+                  fontSize: 14,
+                  minimap: { enabled: false },
+                  wordWrap: "on",
+                  scrollBeyondLastLine: false,
+                  padding: { top: 14, bottom: 14 },
+                  automaticLayout: true,
+                }}
+              />
+            )}
           </div>
 
           <div className="p-3 bg-[#161b22] border-t border-gray-800">

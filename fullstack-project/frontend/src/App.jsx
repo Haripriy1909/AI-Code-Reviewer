@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -16,6 +16,9 @@ const App = () => {
   const [code, setCode] = useState("# Write your code here...\n");
   const [isMobile, setIsMobile] = useState(false);
 
+  // Prevent duplicate completion providers on re-renders
+  const providersRegistered = useRef(false);
+
   useEffect(() => {
     const checkMobile = () => {
       setIsMobile(window.innerWidth < 1024);
@@ -24,6 +27,72 @@ const App = () => {
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
+
+  function handleEditorDidMount(editor, monaco) {
+    // Force quick suggestions & auto-trigger
+    editor.updateOptions({
+      quickSuggestions: { other: true, comments: false, strings: false },
+      suggestOnTriggerCharacters: true,
+      tabCompletion: "on",
+      wordBasedSuggestions: "matchingDocuments",
+      parameterHints: { enabled: true },
+    });
+
+    if (providersRegistered.current) return;
+    providersRegistered.current = true;
+
+    const snippetsByLang = {
+      python: [
+        { label: "def", insertText: "def ${1:func_name}(${2:args}):\n\t${0:pass}" },
+        { label: "print", insertText: "print(${1:value})" },
+        { label: "for", insertText: "for ${1:i} in range(${2:n}):\n\t${0}" },
+        { label: "if", insertText: "if ${1:condition}:\n\t${0}" },
+        { label: "class", insertText: "class ${1:ClassName}:\n\tdef __init__(self, ${2:args}):\n\t\t${0}" },
+      ],
+      javascript: [
+        { label: "console.log", insertText: "console.log(${1:value});" },
+        { label: "const", insertText: "const ${1:name} = ${2:value};" },
+        { label: "function", insertText: "function ${1:name}(${2:params}) {\n\t${0}\n}" },
+        { label: "arrow", insertText: "const ${1:name} = (${2:params}) => {\n\t${0}\n};" },
+        { label: "for", insertText: "for (let ${1:i} = 0; ${1:i} < ${2:arr}.length; ${1:i}++) {\n\t${0}\n}" },
+      ],
+      cpp: [
+        { label: "main", insertText: "#include <iostream>\nusing namespace std;\n\nint main() {\n\t${0}\n\treturn 0;\n}" },
+        { label: "cout", insertText: "cout << ${1:value} << endl;" },
+        { label: "for", insertText: "for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t${0}\n}" },
+      ],
+      java: [
+        { label: "main", insertText: "public static void main(String[] args) {\n\t${0}\n}" },
+        { label: "sout", insertText: "System.out.println(${1:value});" },
+        { label: "for", insertText: "for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {\n\t${0}\n}" },
+      ],
+    };
+
+    Object.entries(snippetsByLang).forEach(([lang, items]) => {
+      monaco.languages.registerCompletionItemProvider(lang, {
+        provideCompletionItems: (model, position) => {
+          const word = model.getWordUntilPosition(position);
+          const range = {
+            startLineNumber: position.lineNumber,
+            endLineNumber: position.lineNumber,
+            startColumn: word.startColumn,
+            endColumn: word.endColumn,
+          };
+
+          return {
+            suggestions: items.map((s) => ({
+              label: s.label,
+              kind: monaco.languages.CompletionItemKind.Snippet,
+              insertText: s.insertText,
+              insertTextRules:
+                monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+              range,
+            })),
+          };
+        },
+      });
+    });
+  }
 
   async function getReview() {
     if (!code.trim()) return;
@@ -109,12 +178,12 @@ const App = () => {
               />
             ) : (
               <Editor
-                key={language}
                 height="100%"
                 theme="vs-dark"
                 language={language}
                 value={code}
                 onChange={(value) => setCode(value ?? "")}
+                onMount={handleEditorDidMount}
                 options={{
                   fontSize: 14,
                   minimap: { enabled: false },
@@ -122,6 +191,9 @@ const App = () => {
                   scrollBeyondLastLine: false,
                   padding: { top: 14, bottom: 14 },
                   automaticLayout: true,
+                  quickSuggestions: { other: true, comments: false, strings: false },
+                  suggestOnTriggerCharacters: true,
+                  parameterHints: { enabled: true },
                 }}
               />
             )}

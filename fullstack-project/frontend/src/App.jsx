@@ -4,6 +4,7 @@ import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import "highlight.js/styles/github-dark.css";
 import axios from 'axios'
+const API_URL = import.meta.env.VITE_API_URL;
 
 
   const App = () => {
@@ -16,20 +17,24 @@ import axios from 'axios'
     const [code,setcode]=useState("// Write code here..")
 
 
-  async function getReview() {
+ async function getReview() {
   setloading(true);
 
   try {
-    const response = await axios.post("http://localhost:3000/ai/get-res", {
-      code,
-    });
+    const response = await axios.post(
+      `${API_URL}/ai/get-res`,
+      { code }
+    );
 
     setreview(response.data);
-  } catch (err) {
-    setreview("Error Getting AI response",err);
-  }
 
-  setloading(false);
+  } catch (err) {
+    console.error(err);
+    setreview("Error Getting AI response");
+
+  } finally {
+    setloading(false);
+  }
 }
     
     return (
